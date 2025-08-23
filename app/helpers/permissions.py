@@ -6,6 +6,7 @@ from app.models.user_model import User
 from app.core.dependencies import get_token_payload
 from app.common.enums.permissions import Permission
 from app.common.enums.role_permissions import ROLE_PERMISSIONS
+from app.common.enums.roles import Role
 
 
 class PermissionChecker:
@@ -25,7 +26,11 @@ class PermissionChecker:
         """
         if not role:
             return False
-        return permission in ROLE_PERMISSIONS.get(role, [])
+        try:
+            role_enum = Role(role) if isinstance(role, str) else role
+        except ValueError:
+            return False
+        return permission in ROLE_PERMISSIONS.get(role_enum, [])
     
     @staticmethod
     def user_has_permission(user: User, permission: Permission) -> bool:
