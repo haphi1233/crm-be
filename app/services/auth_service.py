@@ -138,10 +138,10 @@ class AuthService:
         is_valid, token_obj = self.refresh_token_repository.validate_token(refresh_token)
         
         if not is_valid or not token_obj:
-            raise ValueError("Invalid or expired refresh token")
+            raise UnauthorizedException(ErrorMessages.REFRESH_TOKEN_INVALID)
             
         # Create new access token
-        access_token = create_access_token(token_obj.user_id)
+        access_token = create_access_token(token_obj.user)
         
         # Create new refresh token for security (token rotation)
         new_refresh_token = self.refresh_token_repository.create_refresh_token(
@@ -175,6 +175,6 @@ class AuthService:
         is_valid, token_obj = self.refresh_token_repository.validate_token(refresh_token)
         
         if not is_valid or not token_obj or token_obj.user_id != user_id:
-            raise ValueError("Invalid refresh token")
+            raise UnauthorizedException(ErrorMessages.REFRESH_TOKEN_INVALID)
             
         return self.refresh_token_repository.revoke_token(refresh_token)
