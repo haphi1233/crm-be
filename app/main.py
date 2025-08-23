@@ -8,7 +8,10 @@ from app.common import Base
 from app.core.database import engine
 from app.core.config import settings
 from app.core.rate_limiter import configure_rate_limits
-from app.helpers.exception_handler import CustomException, http_exception_handler
+from app.helpers.exception_handler import (
+    APIException,
+    exception_handler
+)
 from app.routers.api_router import router
 
 logging.config.fileConfig(settings.LOGGING_CONFIG_FILE, disable_existing_loggers=False)
@@ -18,14 +21,7 @@ def get_application() -> FastAPI:
     application = FastAPI(
         title=settings.PROJECT_NAME, docs_url="/docs", redoc_url='/re-docs',
         openapi_url=f"{settings.API_PREFIX}/openapi.json",
-        description='''
-        Base frame with FastAPI micro framework + Postgresql
-            - Login/Register with JWT
-            - Permission
-            - CRUD User
-            - Unit testing with Pytest
-            - Dockerize
-        '''
+      
     )
     application.add_middleware(
         CORSMiddleware,
@@ -39,7 +35,7 @@ def get_application() -> FastAPI:
     application.add_middleware(type(rate_limiter))
     
     application.include_router(router, prefix=settings.API_PREFIX)
-    application.add_exception_handler(CustomException, http_exception_handler)
+    application.add_exception_handler(APIException, exception_handler)
 
     return application
 

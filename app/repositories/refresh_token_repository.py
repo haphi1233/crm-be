@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.models.token_model import RefreshToken
 from app.common.base_repository import BaseRepository
+from app.models.user_model import User
 
 
 class RefreshTokenRepository(BaseRepository[RefreshToken]):
@@ -21,7 +22,7 @@ class RefreshTokenRepository(BaseRepository[RefreshToken]):
         """
         super().__init__(db_session, RefreshToken)
 
-    def create_refresh_token(self, user_id: int, device_info: Optional[str] = None, 
+    def create_refresh_token(self, user: User, device_info: Optional[str] = None, 
                            expires_days: int = 30) -> RefreshToken:
         """
         Create a new refresh token for user.
@@ -39,7 +40,7 @@ class RefreshTokenRepository(BaseRepository[RefreshToken]):
         
         return self.create(
             token=token,
-            user_id=user_id,
+            user_id=user.id,
             expires_at=expires_at,
             device_info=device_info,
             is_revoked=False
@@ -198,9 +199,10 @@ class RefreshTokenRepository(BaseRepository[RefreshToken]):
         # Revoke old token
         old_refresh_token.is_revoked = True
         
-        # Create new token
+        # Create new token - need to get user object
+        user = old_refresh_token.user  # Assuming relationship exists
         new_token = self.create_refresh_token(
-            user_id=old_refresh_token.user_id,
+            user=user,
             device_info=device_info or old_refresh_token.device_info
         )
         

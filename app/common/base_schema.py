@@ -1,6 +1,7 @@
 from typing import Optional, TypeVar, Generic
-from pydantic.generics import GenericModel
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict
+
+from app.common.constants.response import ResponseCodes
 
 T = TypeVar("T")
 
@@ -8,7 +9,7 @@ T = TypeVar("T")
 class ResponseSchemaBase(BaseModel):
     __abstract__ = True
 
-    code: str = ''
+    code: int = 200
     message: str = ''
 
     def custom_response(self, code: str, message: str):
@@ -17,16 +18,15 @@ class ResponseSchemaBase(BaseModel):
         return self
 
     def success_response(self):
-        self.code = '000'
-        self.message = 'Thành công'
+        self.code = ResponseCodes.SUCCESS
+        self.message = 'Success'
         return self
 
 
-class DataResponse(ResponseSchemaBase, GenericModel, Generic[T]):
+class DataResponse(ResponseSchemaBase, BaseModel, Generic[T]):
+    model_config = ConfigDict(arbitrary_types_allowed=True)
+    
     data: Optional[T] = None
-
-    class Config:
-        arbitrary_types_allowed = True
 
     def custom_response(self, code: str, message: str, data: T):
         self.code = code
@@ -35,8 +35,8 @@ class DataResponse(ResponseSchemaBase, GenericModel, Generic[T]):
         return self
 
     def success_response(self, data: T):
-        self.code = '000'
-        self.message = 'Thành công'
+        self.code = ResponseCodes.SUCCESS
+        self.message = 'Success'
         self.data = data
         return self
 

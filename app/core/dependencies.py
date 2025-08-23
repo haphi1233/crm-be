@@ -15,6 +15,7 @@ from app.controllers import UserController, AuthController
 from app.schemas.token_schema import TokenPayload
 
 
+# -----------------------------------------------------------------------------------------
 # Database Dependencies
 def get_user_repository(db_session=Depends(get_db)) -> UserRepository:
     """Get UserRepository with proper database session."""
@@ -25,7 +26,7 @@ def get_refresh_token_repository(db_session=Depends(get_db)) -> RefreshTokenRepo
     """Get RefreshTokenRepository with proper database session."""
     return RefreshTokenRepository(db_session)
 
-
+# -----------------------------------------------------------------------------------------
 # Service Dependencies  
 def get_user_service(
     user_repository: UserRepository = Depends(get_user_repository)
@@ -41,7 +42,7 @@ def get_auth_service(
     """Get AuthService with injected repositories."""
     return AuthService(user_repository, refresh_token_repository)
 
-
+# -----------------------------------------------------------------------------------------
 # Controller Dependencies
 def get_user_controller(
     user_service: UserService = Depends(get_user_service)
@@ -57,26 +58,25 @@ def get_auth_controller(
     return AuthController(auth_service)
 
 
+# -----------------------------------------------------------------------------------------
 # Authentication Dependencies
 reusable_oauth2 = HTTPBearer(scheme_name='Authorization')
 
 
-def get_current_user(
-    http_authorization_credentials=Depends(reusable_oauth2),
-    user_service: UserService = Depends(get_user_service)
-) -> User:
+def get_token_payload(
+    http_authorization_credentials=Depends(reusable_oauth2)
+) -> TokenPayload:
     """
-    Get current authenticated user from JWT token.
+    Get token payload from JWT without database lookup.
     
     Args:
         http_authorization_credentials: HTTP Bearer token
-        user_service: UserService for user lookup
         
     Returns:
-        Current authenticated user
+        Token payload with user_id, role, type
         
     Raises:
-        HTTPException: If token is invalid or user not found
+        HTTPException: If token is invalid
     """
     try:
         payload = jwt.decode(
@@ -85,13 +85,10 @@ def get_current_user(
             algorithms=[settings.SECURITY_ALGORITHM]
         )
         token_data = TokenPayload(**payload)
+        return token_data
     except (jwt.PyJWTError, ValidationError):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Could not validate credentials",
         )
-    
-    user = user_service.user_repository.get_by_id(token_data.user_id)
-    if not user:
-        raise HTTPException(status_code=404, detail="User not found")
-    return user
+

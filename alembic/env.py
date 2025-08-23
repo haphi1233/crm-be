@@ -8,9 +8,16 @@ from sqlalchemy import pool
 
 from alembic import context
 
+# Thêm BASE_DIR vào sys.path trước khi import app
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 load_dotenv(os.path.join(BASE_DIR, ".env"))
 sys.path.append(BASE_DIR)
+
+# Import sau khi đã thêm BASE_DIR vào sys.path
+from app.common.base_model import Base
+# Import tất cả models để alembic có thể detect
+from app.models.user_model import User
+from app.models.token_model import RefreshToken
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
@@ -25,7 +32,6 @@ fileConfig(config.config_file_name)
 # for 'autogenerate' support
 # from myapp import mymodel
 # target_metadata = mymodel.Base.metadata
-from app.models import Base
 
 target_metadata = Base.metadata
 

@@ -4,11 +4,12 @@ from datetime import datetime, timedelta
 from passlib.context import CryptContext
 
 from app.core.config import settings
+from app.models.user_model import User
 
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
-def create_access_token(user_id: Union[int, Any], expires_delta: Optional[timedelta] = None) -> str:
+def create_access_token(user: User, expires_delta: Optional[timedelta] = None) -> str:
     """
     Create JWT access token.
     
@@ -26,19 +27,20 @@ def create_access_token(user_id: Union[int, Any], expires_delta: Optional[timede
     
     to_encode = {
         "exp": expire, 
-        "user_id": str(user_id),
+        'role': user.role,
+        "user_id": str(user.id),
         "type": "access"
     }
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.SECURITY_ALGORITHM)
     return encoded_jwt
 
 
-def create_refresh_token(user_id: Union[int, Any]) -> str:
+def create_refresh_token(user: User) -> str:
     """
     Create JWT refresh token with longer expiration.
     
     Args:
-        user_id: User ID to encode in token
+        user: User object to encode in token
         
     Returns:
         Encoded JWT refresh token string
@@ -46,7 +48,8 @@ def create_refresh_token(user_id: Union[int, Any]) -> str:
     expire = datetime.utcnow() + timedelta(days=30)  # Refresh tokens expire in 30 days
     to_encode = {
         "exp": expire,
-        "user_id": str(user_id),
+        "user_id": str(user.id),
+        "role": user.role,
         "type": "refresh"
     }
     encoded_jwt = jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.SECURITY_ALGORITHM)

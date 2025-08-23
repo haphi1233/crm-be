@@ -1,15 +1,31 @@
 from typing import List
+from enum import Enum
 from fastapi import Depends, HTTPException, status
 
-from app.common.enums.roles import Role
-from app.core.dependencies import get_current_user
 from app.models.user_model import User
+from app.core.dependencies import get_token_payload
 from app.common.enums.permissions import Permission
 from app.common.enums.role_permissions import ROLE_PERMISSIONS
 
 
 class PermissionChecker:
     """Permission checking utility class."""
+    
+    @staticmethod
+    def role_has_permission(role: str, permission: Permission) -> bool:
+        """
+        Check if role has specific permission.
+        
+        Args:
+            role: User role string
+            permission: Permission to check
+            
+        Returns:
+            True if role has permission, False otherwise
+        """
+        if not role:
+            return False
+        return permission in ROLE_PERMISSIONS.get(role, [])
     
     @staticmethod
     def user_has_permission(user: User, permission: Permission) -> bool:
@@ -94,13 +110,14 @@ def require_permission(permission: Permission):
     Returns:
         Dependency function
     """
-    def permission_dependency(current_user: User = Depends(get_current_user)) -> User:
-        if not PermissionChecker.user_has_permission(current_user, permission):
+    def permission_dependency(token_payload=Depends(get_token_payload)) -> dict:
+        user_role = token_payload.role
+        if not PermissionChecker.role_has_permission(user_role, permission):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail=f"Permission denied. Required permission: {permission.value}"
             )
-        return current_user
+        return {"user_id": token_payload.user_id, "role": user_role}
     
     return permission_dependency
 
@@ -115,36 +132,40 @@ def require_any_permission(permissions: List[Permission]):
     Returns:
         Dependency function
     """
-    def permission_dependency(current_user: User = Depends(get_current_user)) -> User:
-        if not PermissionChecker.user_has_any_permission(current_user, permissions):
+    def permission_dependency(token_payload=Depends(get_token_payload)) -> dict:
+        user_role = token_payload.role
+        has_any = any(PermissionChecker.role_has_permission(user_role, perm) for perm in permissions)
+        if not has_any:
             permission_names = [p.value for p in permissions]
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Permission denied. Required one of: {', '.join(permission_names)}"
+                detail=f"Permission denied. Required permissions (any): {', '.join(permission_names)}"
             )
-        return current_user
+        return {"user_id": token_payload.user_id, "role": user_role}
     
     return permission_dependency
 
 
 def require_all_permissions(permissions: List[Permission]):
     """
-    Dependency factory for requiring all specified permissions.
+    Dependency factory for requiring all of the specified permissions.
     
     Args:
-        permissions: List of permissions (user needs all)
+        permissions: List of permissions (user needs all of them)
         
     Returns:
         Dependency function
     """
-    def permission_dependency(current_user: User = Depends(get_current_user)) -> User:
-        if not PermissionChecker.user_has_all_permissions(current_user, permissions):
+    def permission_dependency(token_payload=Depends(get_token_payload)) -> dict:
+        user_role = token_payload.role
+        has_all = all(PermissionChecker.role_has_permission(user_role, perm) for perm in permissions)
+        if not has_all:
             permission_names = [p.value for p in permissions]
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail=f"Permission denied. Required all of: {', '.join(permission_names)}"
+                detail=f"Permission denied. Required permissions (all): {', '.join(permission_names)}"
             )
-        return current_user
+        return {"user_id": token_payload.user_id, "role": user_role}
     
     return permission_dependency
 
@@ -156,13 +177,13 @@ def require_admin():
     Returns:
         Dependency function
     """
-    def admin_dependency(current_user: User = Depends(get_current_user)) -> User:
-        if not PermissionChecker.is_admin(current_user):
+    def admin_dependency(token_payload=Depends(get_token_payload)) -> dict:
+        if token_payload.role != "admin":
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Admin access required"
+                detail="Permission denied. Admin role required"
             )
-        return current_user
+        return {"user_id": token_payload.user_id, "role": token_payload.role}
     
     return admin_dependency
 
@@ -174,36 +195,35 @@ def require_user_or_admin():
     Returns:
         Dependency function
     """
-    def user_or_admin_dependency(current_user: User = Depends(get_current_user)) -> User:
-        if not PermissionChecker.is_user_or_admin(current_user):
+    def user_or_admin_dependency(token_payload=Depends(get_token_payload)) -> dict:
+        if token_payload.role not in ["user", "admin"]:
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="User or admin access required"
+                detail="Permission denied. User or Admin role required"
             )
-        return current_user
+        return {"user_id": token_payload.user_id, "role": token_payload.role}
     
     return user_or_admin_dependency
 
 
-def require_self_or_admin(user_id_param: str = "user_id"):
+def require_self_or_admin(request_user_id: int):
     """
-    Dependency factory for requiring self access or admin role.
+    Dependency factory for requiring either self-access or admin role.
     
     Args:
-        user_id_param: Name of the path parameter containing user ID
+        request_user_id: ID of the user being accessed
         
     Returns:
         Dependency function
     """
-    def self_or_admin_dependency(
-        current_user: User = Depends(get_current_user),
-        request_user_id: int = None  
-    ) -> User:
-        if not (PermissionChecker.is_admin(current_user) or current_user.id == request_user_id):
+    def self_or_admin_dependency(token_payload=Depends(get_token_payload)) -> dict:
+        is_admin = token_payload.role == "admin"
+        is_self = token_payload.user_id == request_user_id
+        if not (is_admin or is_self):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
-                detail="Access denied. You can only access your own data or need admin privileges"
+                detail="Permission denied. Admin role or self-access required"
             )
-        return current_user
+        return {"user_id": token_payload.user_id, "role": token_payload.role}
     
     return self_or_admin_dependency

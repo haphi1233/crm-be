@@ -7,6 +7,11 @@ from app.schemas.user_schema import UserRegisterRequest
 from app.schemas.token_schema import TokenResponse
 from app.repositories.user_repository import UserRepository
 from app.repositories.refresh_token_repository import RefreshTokenRepository
+from app.common.constants.response import ErrorMessages
+from app.helpers.exception_handler import (
+    UnauthorizedException,
+    ConflictException,
+)
 
 
 class AuthService:
@@ -20,7 +25,7 @@ class AuthService:
         self.user_repository = user_repository
         self.refresh_token_repository = refresh_token_repository
 
-    def authenticate(self, email: str, password: str) -> Optional[User]:
+    def authenticate(self, email: str, password: str) -> User:
         """
         Authenticate user with email and password.
         
@@ -29,13 +34,16 @@ class AuthService:
             password: Plain text password
             
         Returns:
-            User object if authentication successful, None otherwise
+            User object if authentication successful
+            
+        Raises:
+            UnauthorizedException: If credentials are invalid
         """
         user = self.user_repository.get_by_email(email)
         if not user:
-            return None
+            raise UnauthorizedException(ErrorMessages.INVALID_CREDENTIALS)
         if not verify_password(password, user.hashed_password):
-            return None
+            raise UnauthorizedException(ErrorMessages.INVALID_CREDENTIALS)
         return user
 
     def register_user_with_tokens(self, user_data: UserRegisterRequest) -> TokenResponse:
@@ -54,20 +62,20 @@ class AuthService:
         # Check if email already exists
         existing_user = self.user_repository.get_by_email(user_data.email)
         if existing_user:
-            raise ValueError("Email already registered")
+            raise ConflictException(ErrorMessages.EMAIL_ALREADY_REGISTERED)
         
         # Hash password and create user
         hashed_password = get_password_hash(user_data.password)
-        user_dict = user_data.dict(exclude={'password'})
+        user_dict = user_data.model_dump(exclude={'password'})
         user_dict['hashed_password'] = hashed_password
         user_dict['is_active'] = True  # New users are active by default
         
         user = self.user_repository.create(user_dict)
         
         # Create tokens for the new user
-        access_token = create_access_token(user.id)
+        access_token = create_access_token(user)
         refresh_token = self.refresh_token_repository.create_refresh_token(
-            user_id=user.id,
+            user=user,
             device_info="Registration"
         )
         
@@ -83,29 +91,28 @@ class AuthService:
         
         Args:
             email: User email
-            password: User password
+            password: User password  
             device_info: Optional device information
             
         Returns:
             TokenResponse with access and refresh tokens
             
         Raises:
-            ValueError: If authentication fails
+            UnauthorizedException: If authentication fails
         """
-        user = self.authenticate(email=email, password=password)
-        if not user:
-            raise ValueError("Invalid credentials")
+        # Authenticate user - will throw UnauthorizedException if invalid
+        user = self.authenticate(email, password)
             
         if not user.is_active:
-            raise ValueError("Account is deactivated")
+            raise UnauthorizedException("Account is deactivated")
             
         # Update last login
         self.user_repository.update_last_login(user.id, datetime.now())
         
         # Create tokens
-        access_token = create_access_token(user.id)
+        access_token = create_access_token(user)
         refresh_token = self.refresh_token_repository.create_refresh_token(
-            user_id=user.id,
+            user=user,
             device_info=device_info
         )
         
@@ -138,7 +145,7 @@ class AuthService:
         
         # Create new refresh token for security (token rotation)
         new_refresh_token = self.refresh_token_repository.create_refresh_token(
-            user_id=token_obj.user_id,
+            user=token_obj.user,
             device_info=token_obj.device_info
         )
         
@@ -171,16 +178,3 @@ class AuthService:
             raise ValueError("Invalid refresh token")
             
         return self.refresh_token_repository.revoke_token(refresh_token)
-
-    def logout_from_all_devices(self, user_id: int) -> bool:
-        """
-        Revoke all refresh tokens for a user.
-        
-        Args:
-            user_id: User ID
-            
-        Returns:
-            True if logout successful
-        """
-        revoked_count = self.refresh_token_repository.revoke_all_user_tokens(user_id)
-        return revoked_count > 0

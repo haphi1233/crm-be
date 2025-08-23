@@ -1,15 +1,14 @@
 from datetime import datetime
 from typing import Optional
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, ConfigDict
 from app.common.enums.roles import Role
 
 class UserBase(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    
     full_name: Optional[str] = None
     email: Optional[EmailStr] = None
     is_active: Optional[bool] = True
-
-    class Config:
-        orm_mode = True
 
 class UserItemResponse(UserBase):
     id: int
@@ -24,7 +23,7 @@ class UserCreateRequest(UserBase):
     password: str
     email: EmailStr
     is_active: bool = True
-    role: Role = Role.GUEST
+    role_name: str = "USER"
 
 class UserRegisterRequest(BaseModel):
     full_name: str
@@ -38,8 +37,8 @@ class UserUpdateMeRequest(BaseModel):
     password: Optional[str]
 
 class UserUpdateRequest(BaseModel):
-    full_name: Optional[str]
-    email: Optional[EmailStr]
-    password: Optional[str]
-    is_active: Optional[bool] = True
-    role: Optional[Role]
+    full_name: Optional[str] = None
+    email: Optional[EmailStr] = None
+    password: Optional[str] = None
+    is_active: Optional[bool] = None
+    role: Optional[str] = None

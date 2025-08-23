@@ -8,8 +8,6 @@ from app.helpers.permissions import require_permission, Permission
 from app.common.base_schema import DataResponse
 from app.schemas.user_schema import UserItemResponse, UserCreateRequest, UserUpdateMeRequest, UserUpdateRequest
 from app.controllers import UserController
-from app.models.user_model import User
-from app.core.dependencies import get_current_user
 from app.core.dependencies import get_user_controller
 
 logger = logging.getLogger()
@@ -30,25 +28,6 @@ def create(user_data: UserCreateRequest, controller: UserController = Depends(ge
     API Create User (Admin only)
     """
     return controller.create_user(user_data)
-
-
-@router.get("/me", dependencies=[Depends(require_permission(Permission.READ_SELF))], response_model=DataResponse[UserItemResponse])
-def detail_me(current_user: User = Depends(get_current_user),
-              controller: UserController = Depends(get_user_controller)) -> Any:
-    """
-    API get detail current User
-    """
-    return controller.get_current_user_profile(current_user)
-
-
-@router.put("/me", dependencies=[Depends(require_permission(Permission.UPDATE_SELF))], response_model=DataResponse[UserItemResponse])
-def update_me(user_data: UserUpdateMeRequest,
-              current_user: User = Depends(get_current_user),
-              controller: UserController = Depends(get_user_controller)) -> Any:
-    """
-    API Update current User
-    """
-    return controller.update_current_user_profile(user_data, current_user)
 
 
 @router.get("/{user_id}", dependencies=[Depends(require_permission(Permission.READ_USER))], response_model=DataResponse[UserItemResponse])
