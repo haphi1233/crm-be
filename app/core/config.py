@@ -15,6 +15,16 @@ class Settings(BaseSettings):
     ACCESS_TOKEN_EXPIRE_SECONDS: int = 60 * 60 * 24 * 7  # Token expired after 7 days
     SECURITY_ALGORITHM: str = 'HS256'
     LOGGING_CONFIG_FILE: str = os.path.join(BASE_DIR, 'logging.ini')
+    
+    # File Storage Settings
+    STORAGE_TYPE: str = os.getenv('STORAGE_TYPE', 'local')  # local, cloudflare, s3
+    
+    # Cloudflare R2 Settings
+    R2_ACCOUNT_ID: str = os.getenv('R2_ACCOUNT_ID', '')
+    R2_ACCESS_KEY_ID: str = os.getenv('R2_ACCESS_KEY_ID', '')
+    R2_SECRET_ACCESS_KEY: str = os.getenv('R2_SECRET_ACCESS_KEY', '')
+    R2_BUCKET_NAME: str = os.getenv('R2_BUCKET_NAME', '')
+    R2_PUBLIC_URL: str = os.getenv('R2_PUBLIC_URL', '')  # https://your-bucket.your-account.r2.dev
 
 
 settings = Settings()
