@@ -1,5 +1,5 @@
 from typing import List
-from fastapi import Depends
+from fastapi import Depends, UploadFile, File
 
 from app.common.base_controller import BaseController
 from app.common.base_schema import DataResponse
@@ -53,3 +53,19 @@ class UserController(BaseController):
     
     def get_current_user_profile(self, current_user: User) -> DataResponse[UserItemResponse]:
         return self.success_response(data=current_user)
+    
+    def upload_avatar(self, current_user: User, file: UploadFile = File(...)) -> DataResponse[UserItemResponse]:
+        """Upload avatar for current user."""
+        updated_user = self.user_service.upload_avatar(current_user.id, file)
+        return self.success_response(
+            data=updated_user,
+            message="Avatar uploaded successfully"
+        )
+    
+    def delete_avatar(self, current_user: User) -> DataResponse[UserItemResponse]:
+        """Delete avatar for current user.""" 
+        updated_user = self.user_service.delete_avatar(current_user.id)
+        return self.success_response(
+            data=updated_user,
+            message="Avatar deleted successfully"
+        )

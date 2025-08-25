@@ -1,14 +1,15 @@
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, UploadFile, File
 
 from app.helpers.paging import Page, PaginationParams
 from app.helpers.permissions import require_permission, Permission
 from app.common.base_schema import DataResponse
 from app.schemas.user_schema import UserItemResponse, UserCreateRequest, UserUpdateMeRequest, UserUpdateRequest
 from app.controllers import UserController
-from app.core.dependencies import get_user_controller
+from app.core.dependencies import get_user_controller, get_current_user
+from app.models.user_model import User
 
 logger = logging.getLogger()
 router = APIRouter()
@@ -54,3 +55,26 @@ def delete(user_id: int, controller: UserController = Depends(get_user_controlle
     API delete User (Admin only)
     """
     return controller.delete_user(user_id)
+
+
+@router.post("/me/avatar", response_model=DataResponse[UserItemResponse])
+def upload_avatar(
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    controller: UserController = Depends(get_user_controller)
+) -> Any:
+    """
+    API Upload avatar for current user
+    """
+    return controller.upload_avatar(current_user, file)
+
+
+@router.delete("/me/avatar", response_model=DataResponse[UserItemResponse])
+def delete_avatar(
+    current_user: User = Depends(get_current_user),
+    controller: UserController = Depends(get_user_controller)
+) -> Any:
+    """
+    API Delete avatar for current user
+    """
+    return controller.delete_avatar(current_user)

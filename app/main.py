@@ -2,6 +2,7 @@ import logging
 
 import uvicorn
 from fastapi import FastAPI
+from fastapi.staticfiles import StaticFiles
 from starlette.middleware.cors import CORSMiddleware
 
 from app.common import Base
@@ -36,6 +37,9 @@ def get_application() -> FastAPI:
     
     application.include_router(router, prefix=settings.API_PREFIX)
     application.add_exception_handler(APIException, exception_handler)
+    
+    # Mount static files for avatars
+    application.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
     return application
 

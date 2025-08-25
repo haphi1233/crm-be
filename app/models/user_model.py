@@ -11,6 +11,7 @@ class User(BareBaseModel):
     is_active = Column(Boolean, default=True)
     role = Column(String, default='user')  # Changed default to 'user'
     last_login = Column(DateTime)
+    avatar = Column(String(500), nullable=True)  # URL hoặc file path
     
     # Relationship
     refresh_tokens = relationship("RefreshToken", back_populates="user", cascade="all, delete-orphan")

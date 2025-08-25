@@ -92,3 +92,36 @@ def get_token_payload(
             detail="Could not validate credentials",
         )
 
+
+def get_current_user(
+    token_payload: TokenPayload = Depends(get_token_payload),
+    user_repository: UserRepository = Depends(get_user_repository)
+) -> User:
+    """
+    Get current authenticated user from token payload.
+    
+    Args:
+        token_payload: JWT token payload
+        user_repository: User repository instance
+        
+    Returns:
+        Current user instance
+        
+    Raises:
+        HTTPException: If user not found or inactive
+    """
+    user = user_repository.get_by_id(token_payload.user_id)
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User not found"
+        )
+    
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Inactive user"
+        )
+    
+    return user
+

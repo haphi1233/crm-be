@@ -9,6 +9,7 @@ class UserBase(BaseModel):
     full_name: Optional[str] = None
     email: Optional[EmailStr] = None
     is_active: Optional[bool] = True
+    avatar: Optional[str] = None
 
 class UserItemResponse(UserBase):
     id: int
@@ -17,6 +18,7 @@ class UserItemResponse(UserBase):
     is_active: bool
     role: str
     last_login: Optional[datetime]
+    avatar: Optional[str] = None
 
 class UserCreateRequest(UserBase):
     full_name: Optional[str]
@@ -35,6 +37,7 @@ class UserUpdateMeRequest(BaseModel):
     full_name: Optional[str]
     email: Optional[EmailStr]
     password: Optional[str]
+    avatar: Optional[str] = None
 
 class UserUpdateRequest(BaseModel):
     full_name: Optional[str] = None
@@ -42,3 +45,4 @@ class UserUpdateRequest(BaseModel):
     password: Optional[str] = None
     is_active: Optional[bool] = None
     role: Optional[str] = None
+    avatar: Optional[str] = None
