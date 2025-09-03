@@ -28,6 +28,7 @@ class FileStorage:
         self.base_dir = Path(base_dir)
         self.avatar_dir = self.base_dir / "avatars"
         self.storage_type = settings.STORAGE_TYPE
+        self.r2_client = None
         
         # Setup storage client
         if self.storage_type == "cloudflare" and BOTO3_AVAILABLE:
@@ -167,6 +168,54 @@ class FileStorage:
         except Exception:
             return False
     
+    def generate_presigned_avatar_upload_url(self, user_id: int, content_type: str) -> dict:
+        """
+        Generate a presigned URL for uploading an avatar to Cloudflare R2.
+
+        Args:
+            user_id: The ID of the user.
+            content_type: The content type of the file to be uploaded.
+
+        Returns:
+            A dictionary containing the presigned URL and the final public URL.
+        """
+        if self.storage_type != "cloudflare" or not self.r2_client:
+            print(self.storage_type)
+            print(self.r2_client)
+            raise HTTPException(
+                status_code=400,
+                detail="Presigned URL is only available for cloudflare storage."
+            )
+
+        if not content_type.startswith('image/'):
+            raise HTTPException(status_code=400, detail="File must be an image.")
+
+        if not settings.R2_PUBLIC_URL:
+            raise ValueError("R2_PUBLIC_URL must be configured for presigned URLs.")
+
+        # Generate a unique filename
+        file_extension = self._get_file_extension_from_content_type(content_type)
+        filename = f"user_{user_id}_{uuid.uuid4().hex[:8]}{file_extension}"
+        key = f"avatars/{filename}"
+
+        try:
+            presigned_url = self.r2_client.generate_presigned_url(
+                'put_object',
+                Params={
+                    'Bucket': settings.R2_BUCKET_NAME,
+                    'Key': key,
+                    'ContentType': content_type,
+                },
+                ExpiresIn=3600  # URL expires in 1 hour
+            )
+
+            public_url = f"{settings.R2_PUBLIC_URL}/{key}"
+
+            return {"upload_url": presigned_url, "public_url": public_url}
+
+        except ClientError as e:
+            raise HTTPException(status_code=500, detail=f"Failed to generate presigned URL: {str(e)}")
+
     def _delete_from_cloudflare(self, file_url: str) -> bool:
         """Delete file from Cloudflare R2."""
         try:
@@ -191,6 +240,16 @@ class FileStorage:
         if not filename:
             return ".jpg"
         return Path(filename).suffix.lower() or ".jpg"
+
+    def _get_file_extension_from_content_type(self, content_type: str) -> str:
+        """Get file extension from MIME type."""
+        mapping = {
+            'image/jpeg': '.jpg',
+            'image/png': '.png',
+            'image/gif': '.gif',
+            'image/webp': '.webp',
+        }
+        return mapping.get(content_type.lower(), ".jpg")
     
     def _resize_image(self, file_path: Path, max_size: tuple[int, int]) -> None:
         """
@@ -254,3 +313,5 @@ class FileStorage:
 
 # Global instance
 file_storage = FileStorage()
+
+

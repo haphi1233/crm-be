@@ -8,12 +8,15 @@ from starlette.middleware.cors import CORSMiddleware
 from app.common import Base
 from app.core.database import engine
 from app.core.config import settings
+# Import models to register them with SQLAlchemy
+from app.models import user_model, token_model
+from app.models import company_model, department_model, employee_model
 from app.core.rate_limiter import configure_rate_limits
 from app.helpers.exception_handler import (
     APIException,
     exception_handler
 )
-from app.routers.api_router import router
+from app.routers import api_router
 
 logging.config.fileConfig(settings.LOGGING_CONFIG_FILE, disable_existing_loggers=False)
 Base.metadata.create_all(bind=engine)
@@ -35,7 +38,7 @@ def get_application() -> FastAPI:
     rate_limiter = configure_rate_limits(application)
     application.add_middleware(type(rate_limiter))
     
-    application.include_router(router, prefix=settings.API_PREFIX)
+    application.include_router(api_router.api_router, prefix=settings.API_PREFIX)
     application.add_exception_handler(APIException, exception_handler)
     
     # Mount static files for avatars

@@ -1,9 +1,12 @@
 from fastapi import APIRouter
 
 from app.routers import auth, user, healthcheck
+from app.api.routes import admin_routes, organization_routes
 
-router = APIRouter()
+api_router = APIRouter(prefix="/api")
 
-router.include_router(healthcheck.router, tags=["Health-check"], prefix="/healthcheck")
-router.include_router(auth.router, tags=["Authentication"], prefix="/auth")
-router.include_router(user.router, tags=["User"], prefix="/users")
+api_router.include_router(auth.router)
+api_router.include_router(user.router)
+api_router.include_router(admin_routes.router)
+api_router.include_router(organization_routes.router)
+api_router.include_router(healthcheck.router, tags=["Health-check"], prefix="/healthcheck")

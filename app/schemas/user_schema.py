@@ -31,7 +31,7 @@ class UserRegisterRequest(BaseModel):
     full_name: str
     email: EmailStr
     password: str
-    role: Role = Role.GUEST
+    role: Role = Role.USER
 
 class UserUpdateMeRequest(BaseModel):
     full_name: Optional[str]

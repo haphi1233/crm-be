@@ -17,7 +17,7 @@ class Settings(BaseSettings):
     LOGGING_CONFIG_FILE: str = os.path.join(BASE_DIR, 'logging.ini')
     
     # File Storage Settings
-    STORAGE_TYPE: str = os.getenv('STORAGE_TYPE', 'local')  # local, cloudflare, s3
+    STORAGE_TYPE: str = os.getenv('STORAGE_TYPE', 'cloudflare')  # local, cloudflare, s3
     
     # Cloudflare R2 Settings
     R2_ACCOUNT_ID: str = os.getenv('R2_ACCOUNT_ID', '')

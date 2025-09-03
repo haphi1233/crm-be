@@ -2,6 +2,8 @@ import jwt
 from typing import Any, Union, Dict, Optional
 from datetime import datetime, timedelta
 from passlib.context import CryptContext
+from fastapi import Depends, HTTPException, status
+from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 
 from app.core.config import settings
 from app.models.user_model import User
@@ -125,3 +127,71 @@ def get_password_hash(password: str) -> str:
         Hashed password string
     """
     return pwd_context.hash(password)
+
+
+security = HTTPBearer()
+
+
+async def get_user_from_token(token: str) -> Optional[User]:
+    """
+    Get user from JWT token.
+    
+    Args:
+        token: JWT token string
+        
+    Returns:
+        User object if token is valid, None otherwise
+    """
+    payload = decode_token(token)
+    if not payload:
+        return None
+    
+    user_id = payload.get("user_id")
+    if not user_id:
+        return None
+    
+    try:
+        from app.core.dependencies import get_db
+        from app.repositories.user_repository import UserRepository
+        from sqlalchemy.orm import Session
+        
+        # This is a simplified approach - in production you might want dependency injection
+        db = next(get_db())
+        user_repo = UserRepository(db)
+        user = user_repo.get_by_id(int(user_id))
+        db.close()
+        return user
+    except Exception:
+        return None
+
+
+async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(security)) -> User:
+    """
+    Get current authenticated user from JWT token.
+    
+    Args:
+        credentials: HTTP authorization credentials
+        
+    Returns:
+        Current user object
+        
+    Raises:
+        HTTPException: If token is invalid or user not found
+    """
+    token = credentials.credentials
+    user = await get_user_from_token(token)
+    
+    if not user:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid authentication credentials",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+    
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Inactive user"
+        )
+    
+    return user

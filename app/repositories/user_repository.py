@@ -1,8 +1,9 @@
-from typing import Optional
+from typing import Optional, List
 from sqlalchemy.orm import Session
 
 from app.models.user_model import User
 from app.common.base_repository import BaseRepository
+from app.helpers.paging import PaginationParams, Page
 
 
 class UserRepository(BaseRepository[User]):
@@ -30,3 +31,15 @@ class UserRepository(BaseRepository[User]):
 
     def update_last_login(self, user_id: int, last_login_time) -> Optional[User]:
         return self.update(user_id, last_login=last_login_time)
+    
+    def get_users_by_roles(self, roles: List[str], params: PaginationParams) -> Page[User]:
+        """Get paginated users filtered by roles."""
+        filters = {'role': roles}  # This will be handled by BaseRepository as IN query
+        
+        return self.get_paginated(
+            page=params.page,
+            page_size=params.page_size,
+            sort_by=params.sort_by,
+            order=params.order,
+            filters=filters
+        )
