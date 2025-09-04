@@ -12,7 +12,7 @@ class RefreshToken(BareBaseModel):
     __tablename__ = "refresh_tokens"
     
     token = Column(String(512), unique=True, index=True, nullable=False)
-    user_id = Column(Integer, ForeignKey("user.id"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     expires_at = Column(DateTime, nullable=False)
     is_revoked = Column(Boolean, default=False, nullable=False)
     device_info = Column(String(255), nullable=True)  # Optional device tracking

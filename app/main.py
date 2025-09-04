@@ -1,4 +1,5 @@
 import logging
+import logging.config
 
 import uvicorn
 from fastapi import FastAPI
@@ -11,6 +12,7 @@ from app.core.config import settings
 # Import models to register them with SQLAlchemy
 from app.models import user_model, token_model
 from app.models import company_model, department_model, employee_model
+from app.models import asset_model, task_model
 from app.core.rate_limiter import configure_rate_limits
 from app.helpers.exception_handler import (
     APIException,

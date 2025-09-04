@@ -321,3 +321,321 @@ class OrganizationalPermissionsService:
                     ])
         
         return base_permissions
+
+    # Asset-related permissions
+    async def can_view_asset(self, employee_id: int, asset_id: int) -> bool:
+        """Check if employee can view a specific asset."""
+        from app.models.asset_model import Asset
+        
+        asset = self.db.query(Asset).filter(Asset.id == asset_id).first()
+        if not asset:
+            return False
+        
+        employee = self.employee_repo.get_by_id(employee_id)
+        if not employee:
+            return False
+        
+        # Can view own assigned assets
+        if asset.current_assigned_employee_id == employee_id:
+            return True
+        
+        # Can view assets in same company
+        if asset.company_id == employee.company_id:
+            return True
+        
+        # Can view assets in managed departments
+        if asset.department_id and asset.department_id in self._get_managed_department_ids(employee_id):
+            return True
+        
+        return False
+    
+    async def can_manage_asset(self, employee_id: int, asset_id: int) -> bool:
+        """Check if employee can manage (assign/update) a specific asset."""
+        from app.models.asset_model import Asset
+        
+        asset = self.db.query(Asset).filter(Asset.id == asset_id).first()
+        if not asset:
+            return False
+        
+        employee = self.employee_repo.get_by_id(employee_id)
+        if not employee:
+            return False
+        
+        # Asset creators can manage their assets
+        if asset.created_by_employee_id == employee_id:
+            return True
+        
+        # Department managers can manage department assets
+        if asset.department_id and asset.department_id in self._get_managed_department_ids(employee_id):
+            return True
+        
+        # Company executives can manage company assets
+        org_level = self._determine_organizational_level(employee)
+        if asset.company_id == employee.company_id and org_level in ["executive", "director"]:
+            return True
+        
+        return False
+    
+    async def can_view_company_assets(self, employee_id: int, company_id: int) -> bool:
+        """Check if employee can view company assets."""
+        employee = self.employee_repo.get_by_id(employee_id)
+        if not employee:
+            return False
+        
+        # Can view assets in own company
+        if employee.company_id == company_id:
+            return True
+        
+        return False
+    
+    async def can_manage_company_assets(self, employee_id: int, company_id: int) -> bool:
+        """Check if employee can manage company assets."""
+        employee = self.employee_repo.get_by_id(employee_id)
+        if not employee:
+            return False
+        
+        # Only same company employees with management roles
+        if employee.company_id != company_id:
+            return False
+        
+        org_level = self._determine_organizational_level(employee)
+        return org_level in ["executive", "director", "manager"]
+    
+    async def can_view_department_assets(self, employee_id: int, department_id: int) -> bool:
+        """Check if employee can view department assets."""
+        employee = self.employee_repo.get_by_id(employee_id)
+        if not employee:
+            return False
+        
+        # Can view own department assets
+        if employee.department_id == department_id:
+            return True
+        
+        # Can view managed department assets
+        if department_id in self._get_managed_department_ids(employee_id):
+            return True
+        
+        # Company executives can view all department assets in their company
+        department = self.department_repo.get_by_id(department_id)
+        if department and department.company_id == employee.company_id:
+            org_level = self._determine_organizational_level(employee)
+            return org_level in ["executive", "director"]
+        
+        return False
+    
+    async def can_view_employee_assets(self, employee_id: int, target_employee_id: int) -> bool:
+        """Check if employee can view another employee's assets."""
+        employee = self.employee_repo.get_by_id(employee_id)
+        target_employee = self.employee_repo.get_by_id(target_employee_id)
+        
+        if not employee or not target_employee:
+            return False
+        
+        # Can view own assets
+        if employee_id == target_employee_id:
+            return True
+        
+        # Managers can view their direct reports' assets
+        if target_employee_id in self._get_managed_employee_ids(employee_id):
+            return True
+        
+        # Same company management can view subordinate assets
+        if employee.company_id == target_employee.company_id:
+            org_level = self._determine_organizational_level(employee)
+            target_level = self._determine_organizational_level(target_employee)
+            
+            level_hierarchy = ["staff", "senior", "manager", "director", "executive"]
+            if (org_level in level_hierarchy and target_level in level_hierarchy and 
+                level_hierarchy.index(org_level) > level_hierarchy.index(target_level)):
+                return True
+        
+        return False
+
+    # Task-related permissions
+    async def can_view_task(self, employee_id: int, task_id: int) -> bool:
+        """Check if employee can view a specific task."""
+        from app.models.task_model import Task
+        
+        task = self.db.query(Task).filter(Task.id == task_id).first()
+        if not task:
+            return False
+        
+        employee = self.employee_repo.get_by_id(employee_id)
+        if not employee:
+            return False
+        
+        # Can view own assigned tasks
+        if task.assigned_to_employee_id == employee_id:
+            return True
+        
+        # Can view own created tasks
+        if task.created_by_employee_id == employee_id:
+            return True
+        
+        # Can view tasks in same company
+        if task.company_id == employee.company_id:
+            return True
+        
+        # Can view tasks in managed departments
+        if task.department_id and task.department_id in self._get_managed_department_ids(employee_id):
+            return True
+        
+        return False
+    
+    async def can_manage_task(self, employee_id: int, task_id: int) -> bool:
+        """Check if employee can manage (assign/update) a specific task."""
+        from app.models.task_model import Task
+        
+        task = self.db.query(Task).filter(Task.id == task_id).first()
+        if not task:
+            return False
+        
+        employee = self.employee_repo.get_by_id(employee_id)
+        if not employee:
+            return False
+        
+        # Task creators can manage their tasks
+        if task.created_by_employee_id == employee_id:
+            return True
+        
+        # Department managers can manage department tasks
+        if task.department_id and task.department_id in self._get_managed_department_ids(employee_id):
+            return True
+        
+        # Company executives can manage company tasks
+        org_level = self._determine_organizational_level(employee)
+        if task.company_id == employee.company_id and org_level in ["executive", "director"]:
+            return True
+        
+        return False
+    
+    async def can_approve_task(self, employee_id: int, task_id: int) -> bool:
+        """Check if employee can approve a task."""
+        from app.models.task_model import Task
+        
+        task = self.db.query(Task).filter(Task.id == task_id).first()
+        if not task:
+            return False
+        
+        employee = self.employee_repo.get_by_id(employee_id)
+        if not employee:
+            return False
+        
+        # Cannot approve own tasks
+        if task.assigned_to_employee_id == employee_id or task.created_by_employee_id == employee_id:
+            return False
+        
+        # Department managers can approve department tasks
+        if task.department_id and task.department_id in self._get_managed_department_ids(employee_id):
+            return True
+        
+        # Company management can approve company tasks
+        org_level = self._determine_organizational_level(employee)
+        if task.company_id == employee.company_id and org_level in ["executive", "director", "manager"]:
+            return True
+        
+        return False
+    
+    async def can_log_task_time(self, employee_id: int, task_id: int) -> bool:
+        """Check if employee can log time for a task."""
+        from app.models.task_model import Task
+        
+        task = self.db.query(Task).filter(Task.id == task_id).first()
+        if not task:
+            return False
+        
+        # Can log time for own assigned tasks
+        if task.assigned_to_employee_id == employee_id:
+            return True
+        
+        # Can log time for own created tasks
+        if task.created_by_employee_id == employee_id:
+            return True
+        
+        return False
+    
+    async def can_view_company_tasks(self, employee_id: int, company_id: int) -> bool:
+        """Check if employee can view company tasks."""
+        employee = self.employee_repo.get_by_id(employee_id)
+        if not employee:
+            return False
+        
+        # Can view tasks in own company
+        if employee.company_id == company_id:
+            return True
+        
+        return False
+    
+    async def can_manage_company_tasks(self, employee_id: int, company_id: int) -> bool:
+        """Check if employee can manage company tasks."""
+        employee = self.employee_repo.get_by_id(employee_id)
+        if not employee:
+            return False
+        
+        # Only same company employees with management roles
+        if employee.company_id != company_id:
+            return False
+        
+        org_level = self._determine_organizational_level(employee)
+        return org_level in ["executive", "director", "manager"]
+    
+    async def can_view_department_tasks(self, employee_id: int, department_id: int) -> bool:
+        """Check if employee can view department tasks."""
+        employee = self.employee_repo.get_by_id(employee_id)
+        if not employee:
+            return False
+        
+        # Can view own department tasks
+        if employee.department_id == department_id:
+            return True
+        
+        # Can view managed department tasks
+        if department_id in self._get_managed_department_ids(employee_id):
+            return True
+        
+        # Company executives can view all department tasks in their company
+        department = self.department_repo.get_by_id(department_id)
+        if department and department.company_id == employee.company_id:
+            org_level = self._determine_organizational_level(employee)
+            return org_level in ["executive", "director"]
+        
+        return False
+    
+    async def can_view_employee_tasks(self, employee_id: int, target_employee_id: int) -> bool:
+        """Check if employee can view another employee's tasks."""
+        employee = self.employee_repo.get_by_id(employee_id)
+        target_employee = self.employee_repo.get_by_id(target_employee_id)
+        
+        if not employee or not target_employee:
+            return False
+        
+        # Can view own tasks
+        if employee_id == target_employee_id:
+            return True
+        
+        # Managers can view their direct reports' tasks
+        if target_employee_id in self._get_managed_employee_ids(employee_id):
+            return True
+        
+        # Same company management can view subordinate tasks
+        if employee.company_id == target_employee.company_id:
+            org_level = self._determine_organizational_level(employee)
+            target_level = self._determine_organizational_level(target_employee)
+            
+            level_hierarchy = ["staff", "senior", "manager", "director", "executive"]
+            if (org_level in level_hierarchy and target_level in level_hierarchy and 
+                level_hierarchy.index(org_level) > level_hierarchy.index(target_level)):
+                return True
+        
+        return False
+
+    # Helper methods for getting managed entities
+    def _get_managed_department_ids(self, employee_id: int) -> List[int]:
+        """Get list of department IDs managed by employee."""
+        managed_departments = self.department_repo.get_departments_by_manager(employee_id)
+        return [dept.id for dept in managed_departments]
+    
+    def _get_managed_employee_ids(self, employee_id: int) -> List[int]:
+        """Get list of employee IDs managed by employee."""
+        managed_employees = self.employee_repo.get_direct_reports(employee_id)
+        return [emp.id for emp in managed_employees]

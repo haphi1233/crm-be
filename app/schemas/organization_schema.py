@@ -27,12 +27,6 @@ class CompanyCreateRequest(BaseModel):
     target_market: Optional[str] = None
     distribution_channels: Optional[str] = None
     
-    @field_validator('email')
-    @classmethod
-    def validate_email(cls, v):
-        if v and '@' not in v:
-            raise ValueError('Invalid email format')
-        return v
 
 
 class CompanyUpdateRequest(BaseModel):
@@ -175,14 +169,6 @@ class EmployeeCreateRequest(BaseModel):
     customer_portfolio: Optional[str] = None
     performance_metrics: Optional[str] = None
     
-    @field_validator('full_name', mode='before')
-    @classmethod
-    def generate_full_name(cls, v, info):
-        if info.data:
-            first_name = info.data.get('first_name', '')
-            last_name = info.data.get('last_name', '')
-            return f"{first_name} {last_name}".strip()
-        return v
 
 
 class EmployeeUpdateRequest(BaseModel):

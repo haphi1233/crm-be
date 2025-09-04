@@ -71,6 +71,17 @@ class Employee(BareBaseModel):
     direct_reports = relationship("Employee", back_populates="manager")
     user = relationship("User", back_populates="employee", uselist=False)
     
+    # Asset relationships
+    assigned_assets = relationship("Asset", foreign_keys="Asset.assigned_employee_id", back_populates="assigned_employee")
+    asset_assignments = relationship("AssetAssignment", foreign_keys="AssetAssignment.employee_id", back_populates="employee")
+    
+    # Task relationships
+    assigned_tasks = relationship("Task", foreign_keys="Task.assigned_to_employee_id", back_populates="assigned_to")
+    created_tasks = relationship("Task", foreign_keys="Task.created_by_employee_id", back_populates="created_by")
+    task_assignments = relationship("TaskAssignment", foreign_keys="TaskAssignment.employee_id", back_populates="employee")
+    task_comments = relationship("TaskComment", back_populates="employee")
+    task_time_logs = relationship("TaskTimeLog", back_populates="employee")
+    
     def __repr__(self) -> str:
         return f"<Employee(id={self.id}, code='{self.employee_code}', name='{self.full_name}')>"
     

@@ -41,8 +41,11 @@ class Department(BareBaseModel):
     
     # Relationships
     company = relationship("Company", back_populates="departments")
-    parent_department = relationship("Department", remote_side="Department.id", backref="sub_departments")
+    parent_department = relationship("Department", remote_side="Department.id", back_populates="sub_departments")
+    sub_departments = relationship("Department", back_populates="parent_department")
     employees = relationship("Employee", back_populates="department")
+    assets = relationship("Asset", back_populates="department")
+    tasks = relationship("Task", back_populates="department")
     
     def __repr__(self) -> str:
         return f"<Department(id={self.id}, name='{self.name}', code='{self.code}', company_id={self.company_id})>"
